@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Solar Tracker Dashboard</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chart.js for data visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- Three.js for 3D animation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #1a202c; /* Default Dark Theme */
+            color: #d1d5db;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        .light-theme {
+            background-color: #f3f4f6;
+            color: #1f2937;
+        }
+
+        .card {
+            background-color: #374151;
+            border-color: #4b5563;
+            transition: background-color 0.3s ease, border-color 0.3s ease;
+        }
+
+        .light-theme .card {
+            background-color: #ffffff;
+            border-color: #e5e7eb;
+        }
+
+        .text-gradient {
+            background-image: linear-gradient(to right, var(--tw-gradient-stops));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        #panel-3d-container {
+            width: 100%;
+            height: 300px;
+            background-color: #1f2937;
+            border-radius: 1rem;
+            overflow: hidden;
+        }
+        
+        .light-theme #panel-3d-container {
+            background-color: #e5e7eb;
+        }
+
+        #power-list li {
+            padding: 0.75rem 1rem;
+            border-radius: 0.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+            background-color: #1f2937;
+            border: 1px solid #374151;
+        }
+
+        .light-theme #power-list li {
+            background-color: #ffffff;
+            border: 1px solid #d1d5db;
+        }
+
+        .efficiency-circle {
+            transition: stroke-dashoffset 0.5s ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 p-4" data-theme="dark">
+
+    <!-- Main Dashboard Container -->
+    <div class="card rounded-3xl shadow-xl w-full max-w-7xl mx-auto p-6 md:p-10 border border-gray-700">
+        
+        <!-- Header with Theme Toggle -->
+        <header class="text-center mb-10 relative">
+            <h1 class="text-4xl md:text-5xl font-bold text-gradient from-teal-400 to-sky-500 tracking-tight">
+                AI Solar Tracker Dashboard
+            </h1>
+            <p class="mt-2 text-lg text-gray-400">Real-time insights for maximizing energy efficiency.</p>
+            
+            <!-- Theme Toggle Button -->
+            <button id="theme-toggle" class="absolute top-0 right-0 p-2 rounded-full bg-gray-700 hover:bg-gray-600 transition-colors">
+                <svg id="moon-icon" class="w-6 h-6 text-yellow-300" fill="currentColor" viewBox="0 0 20 20">
+                    <path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"></path>
+                </svg>
+                <svg id="sun-icon" class="w-6 h-6 text-yellow-500 hidden" fill="currentColor" viewBox="0 0 20 20">
+                    <path fill-rule="evenodd" d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 10a4 4 0 11-8 0 4 4 0 018 0zm-.464 5.536a1 1 0 101.414-1.414l-.707-.707a1 1 0 00-1.414 1.414l.707.707zM10 18a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM4.929 12.464a1 1 0 01-.707-1.414l.707-.707a1 1 0 011.414.707l-.707.707zM17.293 7.293a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414.707l-.707.707zm-7.414 2.586a1 1 0 011.414-1.414l.707-.707a1 1 0 011.414.707l-.707.707z" clip-rule="evenodd"></path>
+                </svg>
+            </button>
+        </header>
+
+        <!-- Main Grid for Metrics -->
+        <main class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            
+            <!-- Card 1: Panel Orientation -->
+            <div class="card rounded-2xl p-6 shadow-md border flex flex-col items-center justify-center text-center">
+                <h3 class="text-lg font-medium text-gray-300 light-theme:text-gray-700">Panel Orientation</h3>
+                <div class="flex items-center justify-center mt-4">
+                    <p id="orientation-display" class="text-3xl md:text-4xl font-extrabold text-teal-300 light-theme:text-teal-600">N 0° E</p>
+                </div>
+                <div id="panel-3d-container" class="mt-4 rounded-xl shadow-inner"></div>
+            </div>
+
+            <!-- Card 2: Real-time Energy Generation -->
+            <div class="card rounded-2xl p-6 shadow-md border">
+                <h3 class="text-lg font-medium text-gray-300 light-theme:text-gray-700 mb-2">Real-time Generation</h3>
+                <div class="flex items-center justify-start">
+                    <svg class="w-12 h-12 text-sky-400 light-theme:text-sky-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                    </svg>
+                    <div class="ml-4">
+                        <span id="generation-value" class="text-4xl font-extrabold text-sky-300 light-theme:text-sky-600">0.00</span>
+                        <span class="text-xl font-semibold text-gray-400 light-theme:text-gray-500 ml-1">kW</span>
+                    </div>
+                </div>
+                <p class="text-sm text-gray-500 light-theme:text-gray-600 mt-2">Current power output.</p>
+            </div>
+            
+            <!-- Card 3: Efficiency Tracking -->
+            <div class="card rounded-2xl p-6 shadow-md border">
+                <h3 class="text-lg font-medium text-gray-300 light-theme:text-gray-700 mb-4">Efficiency</h3>
+                <div class="flex flex-col items-center">
+                    <div class="w-32 h-32 relative">
+                        <svg class="w-full h-full" viewBox="0 0 100 100">
+                            <!-- Background circle -->
+                            <circle cx="50" cy="50" r="45" fill="none" stroke="#2d3748" class="light-theme:stroke-gray-300" stroke-width="10"></circle>
+                            <!-- Progress circle -->
+                            <circle id="efficiency-progress" class="efficiency-circle" cx="50" cy="50" r="45" fill="none" stroke="#60a5fa" class="light-theme:stroke-blue-500" stroke-width="10" stroke-linecap="round" transform="rotate(-90 50 50)"></circle>
+                        </svg>
+                        <span id="efficiency-value" class="absolute inset-0 flex items-center justify-center text-4xl font-bold text-sky-300 light-theme:text-blue-600">0%</span>
+                    </div>
+                    <p class="text-sm text-gray-500 light-theme:text-gray-600 mt-2">Tracking against optimal.</p>
+                </div>
+            </div>
+
+            <!-- Card 4: Daily Energy Generated -->
+            <div class="card rounded-2xl p-6 shadow-md border">
+                <h3 class="text-lg font-medium text-gray-300 light-theme:text-gray-700 mb-2">Today's Generation</h3>
+                <div class="flex items-center justify-start mt-2">
+                    <svg class="w-12 h-12 text-emerald-400 light-theme:text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m-6 0H9" />
+                    </svg>
+                    <div class="ml-4">
+                        <span id="today-kwh-value" class="text-4xl font-extrabold text-emerald-300 light-theme:text-emerald-600">0.00</span>
+                        <span class="text-xl font-semibold text-gray-400 light-theme:text-gray-500 ml-1">kWh</span>
+                    </div>
+                </div>
+                <p class="text-sm text-gray-500 light-theme:text-gray-600 mt-2">Total energy generated today.</p>
+            </div>
+        </main>
+        
+        <!-- Bottom Section: Historical Analytics & Powerable Appliances -->
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Historical Analytics Chart -->
+            <div class="card rounded-2xl p-6 shadow-md border">
+                <h3 class="text-xl md:text-2xl font-semibold text-gray-300 light-theme:text-gray-700 mb-4">Historical Performance</h3>
+                <canvas id="historical-chart"></canvas>
+            </div>
+            
+            <!-- What You Can Power -->
+            <div class="card rounded-2xl p-6 shadow-md border">
+                <h3 class="text-xl md:text-2xl font-semibold text-gray-300 light-theme:text-gray-700 mb-4">What You Can Power</h3>
+                <ul id="power-list" class="space-y-3">
+                    <!-- Dynamic list items will be injected here -->
+                </ul>
+            </div>
+        </section>
+
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            // --- Theme Toggling ---
+            const themeToggleBtn = document.getElementById('theme-toggle');
+            const sunIcon = document.getElementById('sun-icon');
+            const moonIcon = document.getElementById('moon-icon');
+            
+            themeToggleBtn.addEventListener('click', () => {
+                const body = document.body;
+                if (body.getAttribute('data-theme') === 'dark') {
+                    body.setAttribute('data-theme', 'light');
+                    body.classList.remove('bg-gray-900', 'text-gray-100');
+                    body.classList.add('light-theme');
+                    moonIcon.classList.add('hidden');
+                    sunIcon.classList.remove('hidden');
+                } else {
+                    body.setAttribute('data-theme', 'dark');
+                    body.classList.remove('light-theme');
+                    body.classList.add('bg-gray-900', 'text-gray-100');
+                    moonIcon.classList.remove('hidden');
+                    sunIcon.classList.add('hidden');
+                }
+            });
+
+            // --- Appliance Data ---
+            const appliances = [
+                { name: 'Laptop', power: 50 },
+                { name: 'LED TV (50")', power: 80 },
+                { name: 'Refrigerator', power: 150 },
+                { name: 'Microwave Oven', power: 1200 },
+                { name: 'Washing Machine', power: 2000 },
+                { name: 'Electric Kettle', power: 2500 },
+            ];
+            
+            // --- Chart Setup ---
+            const historicalCtx = document.getElementById('historical-chart').getContext('2d');
+            const historicalChart = new Chart(historicalCtx, {
+                type: 'line',
+                data: {
+                    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                    datasets: [{
+                        label: 'Energy Generated (kWh)',
+                        data: [0, 0, 0, 0, 0, 0, 0],
+                        borderColor: '#22d3ee',
+                        backgroundColor: 'rgba(34, 211, 238, 0.2)',
+                        tension: 0.4,
+                        fill: true,
+                        pointBackgroundColor: '#22d3ee',
+                        pointBorderColor: '#fff',
+                        pointHoverRadius: 8,
+                        pointHoverBorderColor: '#fff',
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#4b5563' },
+                            ticks: { color: '#d1d5db' },
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: '#d1d5db' },
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: 'rgba(25, 25, 25, 0.8)',
+                            titleColor: '#fff',
+                            bodyColor: '#d1d5db',
+                            borderColor: '#374151',
+                            borderWidth: 1,
+                            cornerRadius: 8,
+                        }
+                    }
+                }
+            });
+
+            // --- THREE.js 3D Solar Panel Setup ---
+            const scene = new THREE.Scene();
+            const container = document.getElementById('panel-3d-container');
+            const camera = new THREE.PerspectiveCamera(75, container.clientWidth / container.clientHeight, 0.1, 1000);
+            const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            container.appendChild(renderer.domElement);
+
+            // Lighting
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambientLight);
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(0, 5, 5);
+            scene.add(directionalLight);
+
+            // Solar Panel Model (group for rotation)
+            const panelGroup = new THREE.Group();
+
+            // Panel
+            const panelGeometry = new THREE.BoxGeometry(3, 0.1, 2);
+            const panelMaterial = new THREE.MeshLambertMaterial({ color: 0x2c3e50 });
+            const solarPanel = new THREE.Mesh(panelGeometry, panelMaterial);
+            panelGroup.add(solarPanel);
+
+            // Frame for the panel
+            const frameMaterial = new THREE.MeshLambertMaterial({ color: 0x7f8c8d });
+            const frameTop = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.1, 0.1), frameMaterial);
+            frameTop.position.z = 1;
+            frameTop.position.y = 0.05;
+            const frameBottom = frameTop.clone();
+            frameBottom.position.z = -1;
+            const frameLeft = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 2.2), frameMaterial);
+            frameLeft.position.x = -1.55;
+            frameLeft.position.y = 0.05;
+            const frameRight = frameLeft.clone();
+            frameRight.position.x = 1.55;
+            panelGroup.add(frameTop, frameBottom, frameLeft, frameRight);
+
+            // Supports/Stand
+            const standMaterial = new THREE.MeshLambertMaterial({ color: 0xbdc3c7 });
+            const standGeometry = new THREE.BoxGeometry(0.2, 2, 0.2);
+            const standLeft = new THREE.Mesh(standGeometry, standMaterial);
+            standLeft.position.set(-1, -1, 0.5);
+            const standRight = standLeft.clone();
+            standRight.position.x = 1;
+            panelGroup.add(standLeft, standRight);
+
+            // Position panel on top of stand
+            solarPanel.position.y = 0.9;
+            frameTop.position.y = 0.9;
+            frameBottom.position.y = 0.9;
+            frameLeft.position.y = 0.9;
+            frameRight.position.y = 0.9;
+
+            scene.add(panelGroup);
+
+            // Camera positioning
+            camera.position.set(5, 5, 5);
+            camera.lookAt(scene.position);
+
+            // OrbitControls for camera movement
+            const controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.25;
+            controls.screenSpacePanning = false;
+            controls.maxPolarAngle = Math.PI / 2;
+
+            // Animation loop
+            const animate = () => {
+                requestAnimationFrame(animate);
+                controls.update();
+                renderer.render(scene, camera);
+            };
+            animate();
+            
+            // Resize handler for 3D canvas
+            window.addEventListener('resize', () => {
+                camera.aspect = container.clientWidth / container.clientHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(container.clientWidth, container.clientHeight);
+            });
+
+            // --- Simulated Data & Updates ---
+            const updateDashboard = () => {
+                // Simulate real-time data
+                const currentWatts = (Math.random() * 2500 + 100).toFixed(2);
+                const currentEfficiency = Math.floor(Math.random() * 20 + 75);
+                const panelOrientationDegrees = Math.floor(Math.random() * 360);
+                const todayKwh = (Math.random() * 30 + 10).toFixed(2);
+                
+                // Update Energy Generation
+                document.getElementById('generation-value').textContent = (currentWatts / 1000).toFixed(2);
+
+                // Update Efficiency Tracking
+                document.getElementById('efficiency-value').textContent = ${currentEfficiency}%;
+                const efficiencyCircle = document.getElementById('efficiency-progress');
+                const circumference = 2 * Math.PI * 45;
+                const offset = circumference - (currentEfficiency / 100) * circumference;
+                efficiencyCircle.style.strokeDasharray = ${circumference} ${circumference};
+                efficiencyCircle.style.strokeDashoffset = offset;
+                
+                // Update Panel Orientation text and 3D model
+                let direction = 'N';
+                if (panelOrientationDegrees > 45 && panelOrientationDegrees <= 135) direction = 'E';
+                else if (panelOrientationDegrees > 135 && panelOrientationDegrees <= 225) direction = 'S';
+                else if (panelOrientationDegrees > 225 && panelOrientationDegrees <= 315) direction = 'W';
+                document.getElementById('orientation-display').textContent = ${direction} ${panelOrientationDegrees}°;
+                
+                // Rotate the 3D panel model (using radians)
+                panelGroup.rotation.y = (panelOrientationDegrees * Math.PI) / 180;
+                
+                // Update Today's kWh
+                document.getElementById('today-kwh-value').textContent = todayKwh;
+
+                // Update "What You Can Power" list
+                const powerList = document.getElementById('power-list');
+                powerList.innerHTML = '';
+                appliances.forEach(appliance => {
+                    const canPower = parseFloat(currentWatts) >= appliance.power;
+                    const listItem = document.createElement('li');
+                    listItem.classList.add('flex', 'items-center', 'justify-between', 'px-4', 'py-3', 'rounded-lg', 'shadow-sm');
+                    listItem.innerHTML = `
+                        <span class="font-medium">${appliance.name}</span>
+                        <div class="flex items-center space-x-2">
+                            <span class="text-sm font-semibold text-gray-400 light-theme:text-gray-500">${appliance.power}W</span>
+                            ${canPower 
+                                ? '<span class="text-green-500 text-xl">✅</span>' 
+                                : '<span class="text-red-500 text-xl">❌</span>'}
+                        </div>
+                    `;
+                    powerList.appendChild(listItem);
+                });
+            };
+
+            // This function simulates historical data for the chart
+            const updateHistoricalData = () => {
+                const newHistoricalData = [];
+                for(let i = 0; i < 7; i++) {
+                    newHistoricalData.push((Math.random() * 50 + 10).toFixed(2));
+                }
+                historicalChart.data.datasets[0].data = newHistoricalData;
+                historicalChart.update();
+            }
+
+            // Initial data load and periodic updates
+            updateDashboard();
+            updateHistoricalData();
+            setInterval(updateDashboard, 3000); // Update every 3 seconds
+        });
+    </script>
+
+</body>
+</html>
